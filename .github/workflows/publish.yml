@@ -15,6 +15,9 @@ on:
   push:
     tags:
       - 'v*'
+      # rake release tags prereleases with dots (v1.0.0.alpha.1); the
+      # hyphenated tag kept for parity with the other wrappers must not publish.
+      - '!v*-*'
   workflow_dispatch: {}
 
 jobs:
