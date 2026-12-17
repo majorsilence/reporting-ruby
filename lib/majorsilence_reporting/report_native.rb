@@ -2,6 +2,7 @@
 
 require 'fiddle'
 require 'fiddle/import'
+require 'rbconfig'
 require 'tempfile'
 
 # Ruby Fiddle wrapper for the rdlnative shared library.
@@ -35,10 +36,30 @@ require 'tempfile'
 module RdlLibrary
   extend Fiddle::Importer
 
+  # The rdlnative library inside a platform gem, or nil in the plain gem.
+  def self.bundled_path
+    ext = case RbConfig::CONFIG['host_os']
+          when /darwin/ then 'dylib'
+          when /mswin|mingw/ then 'dll'
+          else 'so'
+          end
+    path = File.join(__dir__, 'native', "rdlnative.#{ext}")
+    path if File.file?(path)
+  end
+
+  # Without an argument: RDLNATIVE_LIB if it is set, otherwise the library that came with the gem.
+  def self.default_path
+    env = ENV.fetch('RDLNATIVE_LIB', '')
+    return env unless env.empty?
+
+    bundled_path or raise LoadError, "this gem has no rdlnative library for #{RUBY_PLATFORM}. Download it from " \
+      'https://github.com/majorsilence/Reporting/releases and pass its path to load, or set RDLNATIVE_LIB.'
+  end
+
   # Load the rdlnative shared library and initialize the engine.
   # Returns a Hash of bound Fiddle::Function objects.
   # Call this once per process before creating any ReportNative instances.
-  def self.load(lib_path)
+  def self.load(lib_path = default_path)
     lib_path = File.expand_path(lib_path)
     lib_dir  = File.dirname(lib_path)
 

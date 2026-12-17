@@ -21,8 +21,14 @@ on:
   workflow_dispatch: {}
 
 jobs:
+  platform-gems:
+    uses: ./.github/workflows/gems.yml
+    permissions:
+      contents: read
+
   push:
-    name: Push gem to RubyGems.org
+    name: Push gems to RubyGems.org
+    needs: platform-gems
     runs-on: ubuntu-latest
     environment: release
     permissions:
@@ -44,5 +50,16 @@ jobs:
         run: bundle exec rake test
         env:
           RDLNATIVE_LIB: ''
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform-gems
+          path: platform-gems
+
+      - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+
+      # Before the plain gem, so that nobody gets that one on a platform that has its own.
+      - name: Push the platform gems
+        run: for gem in platform-gems/*.gem; do gem push "$gem"; done
 
       - uses: rubygems/release-gem@v1
