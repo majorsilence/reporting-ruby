@@ -1,0 +1,68 @@
+name: Platform gems
+
+# Builds the gems that carry the rdlnative library, then installs each one on its platform and uses it.
+# publish.yml calls this and pushes the gems only when every platform passed.
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches: [main, 'release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ruby
+          bundler-cache: true
+      - run: bundle exec rake native:all
+      - uses: actions/upload-artifact@v6
+        with:
+          name: platform-gems
+          path: pkg/*.gem
+          if-no-files-found: error
+
+  install:
+    name: ${{ matrix.platform }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: x86_64-linux-gnu }
+          - { os: ubuntu-24.04-arm, platform: aarch64-linux-gnu }
+          - { os: macos-latest, platform: arm64-darwin }
+          - { os: macos-15-intel, platform: x86_64-darwin }
+          - { os: windows-latest, platform: x64-mingw-ucrt }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check out the sample report and database
+        uses: actions/checkout@v5
+        with:
+          repository: majorsilence/Reporting
+          path: Reporting
+          sparse-checkout: |
+            Examples/northwindEF.db
+            ReportTests/Reports/PushedDataCalculatedFieldTest.rdl
+          sparse-checkout-cone-mode: false
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler: none
+      - uses: actions/download-artifact@v4
+        with:
+          name: platform-gems
+          path: pkg
+      - run: gem install --no-document pkg/*-${{ matrix.platform }}.gem
+      - run: ruby test/bundled_smoke.rb Reporting

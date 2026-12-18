@@ -141,19 +141,17 @@ chmod +x /path/to/RdlCmd
 
 Use this for the lowest overhead: the reporting engine runs inside the Ruby process via `Fiddle`. No subprocess is spawned, no .NET runtime is required.
 
-Download the native shared library from the release (`majorsilence-reporting-rdlnative-linux.zip`, `-osx.zip`, or `-windows.zip`) and extract it. The directory will contain the shared library and all its sibling libraries.
+The gem comes with the `rdlnative` library on Linux (x64 and arm64, glibc), macOS (Intel and Apple silicon) and Windows (x64), and `load` finds it. On other platforms, or to use your own copy, download the `<version>-majorsilence-reporting-rdlnative-<platform>.zip` asset of the [Reporting release](https://github.com/majorsilence/Reporting/releases) that matches the gem version and pass the library's path to `load`, or set `RDLNATIVE_LIB`. Keep the library next to its sibling libraries.
 
-| Platform | Library filename |
-|---|---|
-| Linux | `librdlnative.so` |
-| macOS | `librdlnative.dylib` |
-| Windows | `rdlnative.dll` |
+If Bundler installs the gem without the library, add your platform to the lockfile, for example `bundle lock --add-platform x86_64-linux-gnu`.
+
+On Linux the library needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9) and ICU and fontconfig: `apt-get install libicu-dev libfontconfig1`. Without ICU the process is terminated on first use; if you cannot install it, set `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` in the environment before starting it.
 
 ```ruby
 require 'majorsilence_reporting/report_native'
 
-# Load once per process — pass the full path to the shared library.
-lib = RdlLibrary.load('/path/to/librdlnative.so')
+# Load once per process.
+lib = RdlLibrary.load
 
 rpt = ReportNative.new(lib, '/path/to/report.rdl')
 rpt.set_connection_string('Data Source=/path/to/northwindEF.db')
